@@ -360,6 +360,9 @@ namespace Aerocode
                 _config.ModeToggleKey = AppConfig.NormalizeModeToggleKey(form.ResultModeToggleKey);
                 _config.ShowReasoning = form.ResultShowReasoning;
                 _config.SmoothStreaming = form.ResultSmoothStreaming;
+                _config.AutoCompact = form.ResultAutoCompact;
+                _config.MaxTokens = form.ResultMaxTokens;
+                _config.ContextWindowTokens = form.ResultContextWindowTokens;
                 _config.EmbeddedPrompt = form.ResultEmbeddedPrompt ?? "";
                 ConfigStore.Save(_config);
                 ThemeManager.Apply(_config.Theme);
@@ -580,7 +583,7 @@ namespace Aerocode
             if (_session == null || _session.Messages.Count == 0) return;
             if (string.IsNullOrWhiteSpace(_session.Title) || _session.Title == "Новый чат")
             {
-                var first = _session.Messages.FirstOrDefault(m => m.Role == "user" && !string.IsNullOrWhiteSpace(m.Content));
+                var first = _session.Messages.FirstOrDefault(m => m.Role == "user" && !m.IsCompactionSummary && !string.IsNullOrWhiteSpace(m.Content));
                 if (first != null)
                 {
                     var title = first.Content.Trim().Replace("\r", " ").Replace("\n", " ");
@@ -688,9 +691,19 @@ namespace Aerocode
                     _chat.FinishStreaming();
                     RenderConversation();
                 }),
+                ContextCompacted = () => OnUi(() =>
+                {
+                    SaveCurrentSession();
+                    if (_streamTimer != null) _streamTimer.Stop();
+                    _streamBuffer.Length = 0;
+                    if (_chat != null) _chat.FinishStreaming();
+                    RenderConversation();
+                    UpdateStatus();
+                }),
                 TextDelta = piece => OnUi(() => QueueStreamDelta(piece, false)),
                 ReasoningDelta = piece => OnUi(() => QueueStreamDelta(piece, true)),
                 ToolStarted = tool => OnUi(() => UpdateState("Инструмент: " + ClipSingleLine(tool, 70), true)),
+                StatusChanged = status => OnUi(() => UpdateState(status, true)),
                 UsageUpdated = usage =>
                 {
                     if (usage == null) return;
@@ -709,23 +722,34 @@ namespace Aerocode
             var agent = new Agent(_config, provider, _projectDir, _session.Messages, _tools, callbacks, _planMode);
             string notice = null;
             bool noticeIsError = false;
+            string noticeState = "Остановлено";
 
             try
             {
-                await Task.Run(() => agent.RunTurnAsync(text, token, attachments));
+                AgentTurnResult turnResult = await Task.Run(() => agent.RunTurnAsync(text, token, attachments));
                 turnTimer.Stop();
                 long completion = Interlocked.CompareExchange(ref turnCompletionTokens, 0, 0);
                 ApplyAssistantFooter(turnAgentMode, turnModel, turnTimer.ElapsedMilliseconds, completion);
-                UpdateState("Готов", false);
+                if (turnResult != null && turnResult.Incomplete)
+                {
+                    notice = string.IsNullOrWhiteSpace(turnResult.Warning) ? "Ответ оборван." : turnResult.Warning;
+                    noticeState = "Ответ оборван";
+                }
+                else
+                {
+                    UpdateState("Готов", false);
+                }
             }
             catch (OperationCanceledException)
             {
                 notice = "Генерация остановлена.";
+                noticeState = "Остановлено";
             }
             catch (Exception ex)
             {
                 notice = ex.Message;
                 noticeIsError = true;
+                noticeState = "Ошибка";
             }
             finally
             {
@@ -739,7 +763,7 @@ namespace Aerocode
                 {
                     if (noticeIsError) AppendError(notice);
                     else AppendNotice(notice);
-                    UpdateState(noticeIsError ? "Ошибка" : "Остановлено", false);
+                    UpdateState(noticeState, false);
                 }
                 _cts.Dispose();
                 _cts = null;
@@ -959,7 +983,7 @@ namespace Aerocode
         {
             MessageBox.Show(
                 this,
-                "Aerocode 1.0.0\n\n" +
+                "Aerocode 1.1.0\n\n" +
                 "Лёгкий ИИ-ассистент для разработки с минималистичным интерфейсом.\n" +
                 "Работает на Windows 7 SP1, Windows 8, Windows 10 и Windows 11.\n\n" +
                 "Провайдеры: OpenAI-совместимый API и Anthropic Messages API.\n" +

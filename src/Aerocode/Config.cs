@@ -74,7 +74,14 @@ namespace Aerocode
         private static void Normalize(AppConfig config)
         {
             if (config.Providers == null) config.Providers = new List<ProviderConfig>();
-            if (config.MaxTokens <= 0) config.MaxTokens = 4096;
+            config.MaxTokens = AppConfig.NormalizeMaxTokens(config.MaxTokens);
+            config.ContextWindowTokens = AppConfig.NormalizeContextWindowTokens(config.ContextWindowTokens);
+            if (config.ConfigVersion < 1)
+            {
+                // Older builds hard-coded 4096 with no UI setting, so 4096 is an old default, not a user choice.
+                if (config.MaxTokens == 4096) config.MaxTokens = AppConfig.DefaultMaxTokens;
+                config.ConfigVersion = 1;
+            }
             if (config.Temperature < 0 || config.Temperature > 2) config.Temperature = 0.2;
             if (config.RequestTimeoutSeconds <= 0) config.RequestTimeoutSeconds = 600;
             config.Theme = ThemeManager.NormalizeKey(config.Theme);

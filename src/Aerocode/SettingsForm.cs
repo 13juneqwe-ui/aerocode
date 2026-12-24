@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Drawing;
+using System.Globalization;
 using System.Linq;
 using System.Windows.Forms;
 
@@ -8,8 +9,6 @@ namespace Aerocode
 {
     public class SettingsForm : AeroForm
     {
-        private static readonly string[] CommandKeys = { "all", "ask", "none" };
-        private static readonly string[] CommandNames = { "Все", "Спрашивать", "Ничего" };
         private static readonly string[] ModeKeyKeys = { "shift+tab", "tab" };
         private static readonly string[] ModeKeyNames = { "Shift+Tab", "Tab" };
         private static readonly string[] ReasoningNames = { "Вкл", "Выкл" };
@@ -36,6 +35,9 @@ namespace Aerocode
         private ComboBox _modeKeyBox;
         private ComboBox _reasoningBox;
         private ComboBox _smoothBox;
+        private ComboBox _autoCompactBox;
+        private TextBox _maxTokensBox;
+        private TextBox _contextWindowBox;
         private TextBox _embeddedPromptBox;
         private AeroButton _addButton;
         private AeroButton _deleteButton;
@@ -52,6 +54,9 @@ namespace Aerocode
         public string ResultModeToggleKey { get; private set; }
         public bool ResultShowReasoning { get; private set; }
         public bool ResultSmoothStreaming { get; private set; }
+        public bool ResultAutoCompact { get; private set; }
+        public int ResultMaxTokens { get; private set; }
+        public int ResultContextWindowTokens { get; private set; }
         public string ResultEmbeddedPrompt { get; private set; }
 
         public SettingsForm(AppConfig config)
@@ -63,6 +68,9 @@ namespace Aerocode
             ResultModeToggleKey = AppConfig.NormalizeModeToggleKey(config.ModeToggleKey);
             ResultShowReasoning = config.ShowReasoning;
             ResultSmoothStreaming = config.SmoothStreaming;
+            ResultAutoCompact = config.AutoCompact;
+            ResultMaxTokens = AppConfig.NormalizeMaxTokens(config.MaxTokens);
+            ResultContextWindowTokens = AppConfig.NormalizeContextWindowTokens(config.ContextWindowTokens);
             ResultEmbeddedPrompt = config.EmbeddedPrompt ?? "";
             ThemeManager.Apply(ResultTheme);
 
@@ -71,7 +79,7 @@ namespace Aerocode
             MaximizeBox = false;
             MinimizeBox = false;
             ShowInTaskbar = false;
-            SetContentSize(720, 696);
+            SetContentSize(720, 728);
 
             BuildUi();
 
@@ -198,13 +206,13 @@ namespace Aerocode
             _generalPanel = new Panel
             {
                 Location = new Point(12, 332),
-                Size = new Size(696, 310),
+                Size = new Size(696, 344),
                 Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right,
                 BackColor = ExplorerPalette.ContentBack
             };
             var generalTitle = new Label
             {
-                Text = "Оформление и разрешения",
+                Text = "Оформление, лимиты и разрешения",
                 Location = new Point(0, 8),
                 AutoSize = true,
                 Font = new Font("Segoe UI", 9F, FontStyle.Bold),
@@ -214,10 +222,10 @@ namespace Aerocode
             _themeBox = new ComboBox { Location = new Point(130, 33), Size = new Size(200, 23), DropDownStyle = ComboBoxStyle.DropDownList };
             _themeBox.Items.AddRange(ThemeManager.DisplayNames);
             _themeBox.SelectedIndex = ThemeManager.IndexOfKey(ResultTheme);
-            var commandsLabel = new Label { Text = "Разрешать агенту команды", Location = new Point(0, 69), AutoSize = true };
-            _commandsBox = new ComboBox { Location = new Point(190, 65), Size = new Size(140, 23), DropDownStyle = ComboBoxStyle.DropDownList };
-            _commandsBox.Items.AddRange(CommandNames);
-            _commandsBox.SelectedIndex = CommandIndexOf(ResultCommandPermission);
+            var commandsLabel = new Label { Text = "Доступ к ПК", Location = new Point(0, 69), AutoSize = true };
+            _commandsBox = new ComboBox { Location = new Point(190, 65), Size = new Size(240, 23), DropDownStyle = ComboBoxStyle.DropDownList };
+            _commandsBox.Items.Add("Полный (весь ПК и shell)");
+            _commandsBox.SelectedIndex = 0;
             var modeKeyLabel = new Label { Text = "Клавиша режима", Location = new Point(0, 101), AutoSize = true };
             _modeKeyBox = new ComboBox { Location = new Point(190, 97), Size = new Size(140, 23), DropDownStyle = ComboBoxStyle.DropDownList };
             _modeKeyBox.Items.AddRange(ModeKeyNames);
@@ -227,14 +235,25 @@ namespace Aerocode
             _reasoningBox.Items.AddRange(ReasoningNames);
             _reasoningBox.SelectedIndex = ResultShowReasoning ? 0 : 1;
             var smoothLabel = new Label { Text = "Плавная печать ответа", Location = new Point(0, 165), AutoSize = true };
-            _smoothBox = new ComboBox { Location = new Point(190, 161), Size = new Size(140, 23), DropDownStyle = ComboBoxStyle.DropDownList };
+            _smoothBox = new ComboBox { Location = new Point(190, 161), Size = new Size(110, 23), DropDownStyle = ComboBoxStyle.DropDownList };
             _smoothBox.Items.AddRange(ReasoningNames);
             _smoothBox.SelectedIndex = ResultSmoothStreaming ? 0 : 1;
-            var promptLabel = new Label { Text = "Встроенный промпт", Location = new Point(0, 198), AutoSize = true };
+            var autoCompactLabel = new Label { Text = "Авто-компакт", Location = new Point(350, 165), AutoSize = true };
+            _autoCompactBox = new ComboBox { Location = new Point(485, 161), Size = new Size(100, 23), DropDownStyle = ComboBoxStyle.DropDownList };
+            _autoCompactBox.Items.AddRange(ReasoningNames);
+            _autoCompactBox.SelectedIndex = ResultAutoCompact ? 0 : 1;
+            var autoCompactHint = new Label { Text = "до лимита", Location = new Point(592, 165), AutoSize = true, Tag = "muted" };
+            var maxTokensLabel = new Label { Text = "Макс. токенов ответа", Location = new Point(0, 197), AutoSize = true };
+            _maxTokensBox = new TextBox { Location = new Point(153, 193), Size = new Size(70, 23), MaxLength = 7, Text = ResultMaxTokens.ToString() };
+            var maxTokensHint = new Label { Text = "DeepSeek: 8192", Location = new Point(229, 197), AutoSize = true, Tag = "muted" };
+            var contextLabel = new Label { Text = "Контекст, токенов", Location = new Point(360, 197), AutoSize = true };
+            _contextWindowBox = new TextBox { Location = new Point(480, 193), Size = new Size(75, 23), MaxLength = 9, Text = ResultContextWindowTokens.ToString() };
+            var contextHint = new Label { Text = "до 100 млн", Location = new Point(561, 197), AutoSize = true, Tag = "muted" };
+            var promptLabel = new Label { Text = "Встроенный промпт", Location = new Point(0, 230), AutoSize = true };
             _embeddedPromptBox = new TextBox
             {
-                Location = new Point(0, 221),
-                Size = new Size(680, 76),
+                Location = new Point(0, 253),
+                Size = new Size(680, 78),
                 Multiline = true,
                 AcceptsReturn = true,
                 WordWrap = true,
@@ -254,13 +273,22 @@ namespace Aerocode
             _generalPanel.Controls.Add(_reasoningBox);
             _generalPanel.Controls.Add(smoothLabel);
             _generalPanel.Controls.Add(_smoothBox);
+            _generalPanel.Controls.Add(autoCompactLabel);
+            _generalPanel.Controls.Add(_autoCompactBox);
+            _generalPanel.Controls.Add(autoCompactHint);
+            _generalPanel.Controls.Add(maxTokensLabel);
+            _generalPanel.Controls.Add(_maxTokensBox);
+            _generalPanel.Controls.Add(maxTokensHint);
+            _generalPanel.Controls.Add(contextLabel);
+            _generalPanel.Controls.Add(_contextWindowBox);
+            _generalPanel.Controls.Add(contextHint);
             _generalPanel.Controls.Add(promptLabel);
             _generalPanel.Controls.Add(_embeddedPromptBox);
 
             _okButton = new AeroButton
             {
                 Text = "Сохранить",
-                Location = new Point(512, 654),
+                Location = new Point(512, 688),
                 Size = new Size(100, 30),
                 Anchor = AnchorStyles.Bottom | AnchorStyles.Right,
                 IsPrimary = true
@@ -269,7 +297,7 @@ namespace Aerocode
             _cancelButton = new AeroButton
             {
                 Text = "Отмена",
-                Location = new Point(620, 654),
+                Location = new Point(620, 688),
                 Size = new Size(84, 30),
                 Anchor = AnchorStyles.Bottom | AnchorStyles.Right,
                 DialogResult = DialogResult.Cancel
@@ -299,14 +327,6 @@ namespace Aerocode
             TextRenderer.DrawText(g, text, _list.Font, tr,
                 selected ? ExplorerPalette.HeaderInk : ExplorerPalette.Ink,
                 TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
-        }
-
-        private static int CommandIndexOf(string permission)
-        {
-            string normalized = AppConfig.NormalizeCommandPermission(permission);
-            for (int i = 0; i < CommandKeys.Length; i++)
-                if (CommandKeys[i] == normalized) return i;
-            return 1;
         }
 
         private static int ModeKeyIndexOf(string key)
@@ -506,6 +526,32 @@ namespace Aerocode
                 return;
             }
 
+            int maxTokens;
+            if (!int.TryParse((_maxTokensBox.Text ?? "").Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out maxTokens)
+                || maxTokens < AppConfig.MinMaxTokens || maxTokens > AppConfig.MaxMaxTokens)
+            {
+                MessageBox.Show(this,
+                    "Укажите «Максимум токенов ответа» целым числом от " + AppConfig.MinMaxTokens + " до " + AppConfig.MaxMaxTokens + ".",
+                    "Aerocode", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                _maxTokensBox.Focus();
+                _maxTokensBox.SelectAll();
+                return;
+            }
+            ResultMaxTokens = maxTokens;
+
+            int contextWindowTokens;
+            if (!int.TryParse((_contextWindowBox.Text ?? "").Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out contextWindowTokens)
+                || contextWindowTokens < AppConfig.MinContextWindowTokens || contextWindowTokens > AppConfig.MaxContextWindowTokens)
+            {
+                MessageBox.Show(this,
+                    "Укажите «Контекст, токенов» целым числом от " + AppConfig.MinContextWindowTokens + " до " + AppConfig.MaxContextWindowTokens + ".",
+                    "Aerocode", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                _contextWindowBox.Focus();
+                _contextWindowBox.SelectAll();
+                return;
+            }
+            ResultContextWindowTokens = contextWindowTokens;
+
             ResultProviders = _providers;
             ResultActiveProvider = _currentIndex >= 0 && _currentIndex < _providers.Count
                 ? _providers[_currentIndex].Name
@@ -513,14 +559,13 @@ namespace Aerocode
             int themeIndex = _themeBox.SelectedIndex;
             if (themeIndex < 0 || themeIndex >= ThemeManager.Keys.Length) themeIndex = 1;
             ResultTheme = ThemeManager.Keys[themeIndex];
-            int commandIndex = _commandsBox.SelectedIndex;
-            if (commandIndex < 0 || commandIndex >= CommandKeys.Length) commandIndex = 1;
-            ResultCommandPermission = CommandKeys[commandIndex];
+            ResultCommandPermission = "all";
             int modeKeyIndex = _modeKeyBox.SelectedIndex;
             if (modeKeyIndex < 0 || modeKeyIndex >= ModeKeyKeys.Length) modeKeyIndex = 0;
             ResultModeToggleKey = ModeKeyKeys[modeKeyIndex];
             ResultShowReasoning = _reasoningBox == null || _reasoningBox.SelectedIndex != 1;
             ResultSmoothStreaming = _smoothBox == null || _smoothBox.SelectedIndex != 1;
+            ResultAutoCompact = _autoCompactBox == null || _autoCompactBox.SelectedIndex != 1;
             ResultEmbeddedPrompt = _embeddedPromptBox == null ? "" : (_embeddedPromptBox.Text ?? "").Trim();
             DialogResult = DialogResult.OK;
             Close();

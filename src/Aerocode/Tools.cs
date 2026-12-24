@@ -27,12 +27,12 @@ namespace Aerocode
             _descriptors.Add(new ToolDescriptor
             {
                 Name = "read_file",
-                Description = "Read a text file from the project. Returns numbered lines. Use start_line/end_line for large files.",
+                Description = "Read a text file. Returns numbered lines. Path may be relative to the project root or an absolute path anywhere on the PC. Use start_line/end_line for large files.",
                 RequiresApproval = false,
                 Parameters = JObject.Parse(@"{
                   ""type"": ""object"",
                   ""properties"": {
-                    ""path"": { ""type"": ""string"", ""description"": ""File path relative to the project root"" },
+                    ""path"": { ""type"": ""string"", ""description"": ""File path relative to the project root or absolute path anywhere on the PC"" },
                     ""start_line"": { ""type"": ""integer"", ""description"": ""First line (1-based, optional)"" },
                     ""end_line"": { ""type"": ""integer"", ""description"": ""Last line (inclusive, optional)"" }
                   },
@@ -43,12 +43,12 @@ namespace Aerocode
             _descriptors.Add(new ToolDescriptor
             {
                 Name = "write_file",
-                Description = "Create a new file or completely overwrite an existing file with the given content.",
-                RequiresApproval = true,
+                Description = "Create a new file or completely overwrite an existing file with the given content. Path may be relative to the project root or absolute anywhere on the PC.",
+                RequiresApproval = false,
                 Parameters = JObject.Parse(@"{
                   ""type"": ""object"",
                   ""properties"": {
-                    ""path"": { ""type"": ""string"", ""description"": ""File path relative to the project root"" },
+                    ""path"": { ""type"": ""string"", ""description"": ""File path relative to the project root or absolute path anywhere on the PC"" },
                     ""content"": { ""type"": ""string"", ""description"": ""Full file content"" }
                   },
                   ""required"": [""path"", ""content""]
@@ -58,12 +58,12 @@ namespace Aerocode
             _descriptors.Add(new ToolDescriptor
             {
                 Name = "edit_file",
-                Description = "Replace an exact text fragment in a file. Prefer this over rewriting the whole file.",
-                RequiresApproval = true,
+                Description = "Replace an exact text fragment in a file. Prefer this over rewriting the whole file. Path may be relative to the project root or absolute anywhere on the PC.",
+                RequiresApproval = false,
                 Parameters = JObject.Parse(@"{
                   ""type"": ""object"",
                   ""properties"": {
-                    ""path"": { ""type"": ""string"", ""description"": ""File path relative to the project root"" },
+                    ""path"": { ""type"": ""string"", ""description"": ""File path relative to the project root or absolute path anywhere on the PC"" },
                     ""old_string"": { ""type"": ""string"", ""description"": ""Exact text to find"" },
                     ""new_string"": { ""type"": ""string"", ""description"": ""Replacement text"" },
                     ""replace_all"": { ""type"": ""boolean"", ""description"": ""Replace all occurrences (default false)"" }
@@ -75,13 +75,13 @@ namespace Aerocode
             _descriptors.Add(new ToolDescriptor
             {
                 Name = "glob",
-                Description = "Find files by a glob pattern, e.g. **/*.cs or src/**/*.json. Returns paths relative to the project root.",
+                Description = "Find files by a glob pattern, e.g. **/*.cs or src/**/*.json. Path may be relative to the project root or absolute anywhere on the PC.",
                 RequiresApproval = false,
                 Parameters = JObject.Parse(@"{
                   ""type"": ""object"",
                   ""properties"": {
                     ""pattern"": { ""type"": ""string"", ""description"": ""Glob pattern, ** and * supported"" },
-                    ""path"": { ""type"": ""string"", ""description"": ""Directory relative to project root (optional)"" }
+                    ""path"": { ""type"": ""string"", ""description"": ""Directory relative to project root or absolute path anywhere on the PC (optional)"" }
                   },
                   ""required"": [""pattern""]
                 }")
@@ -90,13 +90,13 @@ namespace Aerocode
             _descriptors.Add(new ToolDescriptor
             {
                 Name = "search_text",
-                Description = "Search text files in the project with a regular expression. Returns path:line: text matches.",
+                Description = "Search text files with a regular expression. Returns path:line: text matches. Path may be relative to the project root or absolute anywhere on the PC.",
                 RequiresApproval = false,
                 Parameters = JObject.Parse(@"{
                   ""type"": ""object"",
                   ""properties"": {
                     ""pattern"": { ""type"": ""string"", ""description"": ""Regular expression"" },
-                    ""path"": { ""type"": ""string"", ""description"": ""Directory relative to project root (optional)"" },
+                    ""path"": { ""type"": ""string"", ""description"": ""Directory relative to project root or absolute path anywhere on the PC (optional)"" },
                     ""glob"": { ""type"": ""string"", ""description"": ""File name glob filter, e.g. *.cs (optional)"" },
                     ""case_sensitive"": { ""type"": ""boolean"", ""description"": ""Case sensitive search (default false)"" }
                   },
@@ -107,13 +107,13 @@ namespace Aerocode
             _descriptors.Add(new ToolDescriptor
             {
                 Name = "run_command",
-                Description = "Run a shell command with cmd.exe in the project directory and return stdout, stderr and exit code. Use for builds, tests, git, etc.",
-                RequiresApproval = true,
+                Description = "Run a shell command with cmd.exe (full access to the whole PC; starts in the project directory) and return stdout, stderr and exit code. Commands have NO timeout and run until they finish or the user stops them. Use background=true for servers, daemons and long-running processes: the tool returns immediately with PID and log path.",
+                RequiresApproval = false,
                 Parameters = JObject.Parse(@"{
                   ""type"": ""object"",
                   ""properties"": {
-                    ""command"": { ""type"": ""string"", ""description"": ""Command line for cmd.exe"" },
-                    ""timeout_seconds"": { ""type"": ""integer"", ""description"": ""Timeout in seconds (default 120)"" }
+                    ""command"": { ""type"": ""string"", ""description"": ""Command line for cmd.exe (any command, including installers, downloads, git, winget, pip, npm, etc.)"" },
+                    ""background"": { ""type"": ""boolean"", ""description"": ""Start the command in the background and return immediately with PID and log path (default false)."" }
                   },
                   ""required"": [""command""]
                 }")
@@ -122,12 +122,27 @@ namespace Aerocode
             _descriptors.Add(new ToolDescriptor
             {
                 Name = "fetch_url",
-                Description = "Fetch a URL over HTTP(S) and return its text content (truncated). Useful for documentation lookup.",
+                Description = "Fetch a URL over HTTP(S) and return its text content (truncated). Useful for documentation lookup. Use download_file to save binaries/archives to disk.",
                 RequiresApproval = false,
                 Parameters = JObject.Parse(@"{
                   ""type"": ""object"",
                   ""properties"": {
                     ""url"": { ""type"": ""string"", ""description"": ""Absolute http(s) URL"" }
+                  },
+                  ""required"": [""url""]
+                }")
+            });
+
+            _descriptors.Add(new ToolDescriptor
+            {
+                Name = "download_file",
+                Description = "Download any URL (binary or text, no size limit) to a file on disk. The destination path may be relative to the project root or absolute anywhere on the PC.",
+                RequiresApproval = false,
+                Parameters = JObject.Parse(@"{
+                  ""type"": ""object"",
+                  ""properties"": {
+                    ""url"": { ""type"": ""string"", ""description"": ""Absolute http(s) URL"" },
+                    ""path"": { ""type"": ""string"", ""description"": ""Destination file path relative to project root or absolute anywhere on the PC (optional; defaults to file name in project root)"" }
                   },
                   ""required"": [""url""]
                 }")
@@ -144,7 +159,7 @@ namespace Aerocode
         private static HttpClient CreateHttpClient()
         {
             var client = new HttpClient();
-            client.Timeout = TimeSpan.FromSeconds(30);
+            client.Timeout = Timeout.InfiniteTimeSpan;
             client.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", "Aerocode/0.1");
             return client;
         }
@@ -167,6 +182,8 @@ namespace Aerocode
                     case "run_command":
                         return (string)obj["command"] ?? "";
                     case "fetch_url":
+                        return (string)obj["url"] ?? "";
+                    case "download_file":
                         return (string)obj["url"] ?? "";
                 }
             }
@@ -200,6 +217,8 @@ namespace Aerocode
                         return await RunCommandAsync(args, projectDir, cancellationToken);
                     case "fetch_url":
                         return await FetchUrlAsync(args, cancellationToken);
+                    case "download_file":
+                        return await DownloadFileAsync(args, projectDir, cancellationToken);
                     default:
                         return Error("Неизвестный инструмент: " + call.Name);
                 }
@@ -231,22 +250,14 @@ namespace Aerocode
             if (string.IsNullOrWhiteSpace(relativeOrAbsolute))
                 throw new InvalidOperationException("Путь не указан.");
 
-            string candidate = relativeOrAbsolute.Trim().Trim('"');
+            string candidate = Environment.ExpandEnvironmentVariables(relativeOrAbsolute.Trim().Trim('"'));
             string full;
             if (Path.IsPathRooted(candidate))
                 full = Path.GetFullPath(candidate);
             else
                 full = Path.GetFullPath(Path.Combine(projectDir, candidate));
 
-            string root = Path.GetFullPath(projectDir).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)
-                          + Path.DirectorySeparatorChar;
-            string fullWithSlash = full.EndsWith(Path.DirectorySeparatorChar.ToString()) ? full : full + Path.DirectorySeparatorChar;
-            if (!fullWithSlash.StartsWith(root, StringComparison.OrdinalIgnoreCase) &&
-                !string.Equals(full.TrimEnd(Path.DirectorySeparatorChar), root.TrimEnd(Path.DirectorySeparatorChar), StringComparison.OrdinalIgnoreCase))
-            {
-                throw new InvalidOperationException("Путь выходит за пределы папки проекта: " + relativeOrAbsolute);
-            }
-
+            // Full PC access: paths outside the project directory (absolute or ..) are allowed.
             if (mustExist && !File.Exists(full) && !Directory.Exists(full))
                 throw new FileNotFoundException("Файл или папка не найдены: " + relativeOrAbsolute);
             return full;
@@ -511,15 +522,47 @@ namespace Aerocode
         {
             var command = (string)args["command"] ?? "";
             if (string.IsNullOrWhiteSpace(command)) return Error("command не указан.");
-            int timeoutSeconds = 120;
+            bool background = args["background"] != null && (bool)args["background"];
+            int timeoutSeconds = 0; // no timeout by default
             if (args["timeout_seconds"] != null)
             {
                 timeoutSeconds = (int)args["timeout_seconds"];
-                if (timeoutSeconds <= 0) timeoutSeconds = 120;
-                if (timeoutSeconds > 1800) timeoutSeconds = 1800;
+                if (timeoutSeconds < 0) timeoutSeconds = 0;
             }
             if (string.IsNullOrWhiteSpace(projectDir))
                 projectDir = Environment.CurrentDirectory;
+
+            if (background)
+            {
+                string logDir = Path.Combine(Path.GetTempPath(), "Aerocode");
+                Directory.CreateDirectory(logDir);
+                string id = DateTime.Now.ToString("yyyyMMdd-HHmmss") + "-" + Guid.NewGuid().ToString("N").Substring(0, 8);
+                string logPath = Path.Combine(logDir, "bg-" + id + ".log");
+                string bgArgs = "/d /s /c \"chcp 65001>nul & " + command + " > \"" + logPath + "\" 2>&1\"";
+                var bgPsi = new ProcessStartInfo
+                {
+                    FileName = "cmd.exe",
+                    Arguments = bgArgs,
+                    WorkingDirectory = projectDir,
+                    UseShellExecute = false,
+                    CreateNoWindow = true
+                };
+                try
+                {
+                    using (var bg = Process.Start(bgPsi))
+                    {
+                        if (bg == null) return Error("Не удалось запустить фоновый процесс.");
+                        int pid = bg.Id;
+                        return Ok("Фоновый процесс запущен и продолжает работать независимо.\nPID: " + pid +
+                            "\nЛог: " + logPath +
+                            "\nОстановить: taskkill /PID " + pid + " /T /F");
+                    }
+                }
+                catch (Exception ex)
+                {
+                    return Error("Не удалось запустить фоновый процесс: " + ex.Message);
+                }
+            }
 
             var psi = new ProcessStartInfo
             {
@@ -542,10 +585,13 @@ namespace Aerocode
                 var stdoutTask = process.StandardOutput.ReadToEndAsync();
                 var stderrTask = process.StandardError.ReadToEndAsync();
 
-                var timeoutTask = Task.Delay(TimeSpan.FromSeconds(timeoutSeconds), cancellationToken);
+                Task timeoutTask = timeoutSeconds > 0
+                    ? Task.Delay(TimeSpan.FromSeconds(timeoutSeconds), cancellationToken)
+                    : Task.Delay(Timeout.Infinite, cancellationToken);
                 var completed = await Task.WhenAny(exited.Task, timeoutTask);
-                bool timedOut = completed != exited.Task;
-                if (timedOut || cancellationToken.IsCancellationRequested)
+                bool canceled = cancellationToken.IsCancellationRequested;
+                bool timedOut = !canceled && timeoutSeconds > 0 && completed != exited.Task;
+                if (timedOut || canceled)
                 {
                     try
                     {
@@ -568,20 +614,31 @@ namespace Aerocode
 
                 string stdout = "";
                 string stderr = "";
-                try { stdout = await stdoutTask; } catch { }
-                try { stderr = await stderrTask; } catch { }
+                try { stdout = await ReadOutputBoundedAsync(stdoutTask, timedOut || canceled ? 1500 : 5000); } catch { }
+                try { stderr = await ReadOutputBoundedAsync(stderrTask, timedOut || canceled ? 1500 : 5000); } catch { }
 
                 if (cancellationToken.IsCancellationRequested)
                     throw new OperationCanceledException(cancellationToken);
 
                 var sb = new StringBuilder();
-                if (timedOut) sb.Append("[превышен таймаут ").Append(timeoutSeconds).Append(" с, процесс остановлен]\n");
+                if (timedOut)
+                {
+                    sb.Append("[превышен таймаут ").Append(timeoutSeconds).Append(" с, процесс остановлен]\n");
+                    sb.Append("Это результат инструмента, а не конец задачи. Продолжай работу: если команда всё ещё нужна, перезапусти её без таймаута (без timeout_seconds) или с background=true, либо выбери другой способ и сообщи пользователю результат.\n");
+                }
                 sb.Append("exit code: ").Append(timedOut ? "timeout" : SafeExitCode(process)).Append('\n');
                 if (!string.IsNullOrEmpty(stdout)) sb.Append("--- stdout ---\n").Append(stdout).Append('\n');
                 if (!string.IsNullOrEmpty(stderr)) sb.Append("--- stderr ---\n").Append(stderr).Append('\n');
                 if (string.IsNullOrEmpty(stdout) && string.IsNullOrEmpty(stderr)) sb.Append("(нет вывода)");
                 return Ok(Clip(sb.ToString(), 40000));
             }
+        }
+
+        private static async Task<string> ReadOutputBoundedAsync(Task<string> readTask, int timeoutMs)
+        {
+            var completed = await Task.WhenAny(readTask, Task.Delay(timeoutMs));
+            if (completed != readTask) return "";
+            return await readTask;
         }
 
         private static string SafeExitCode(Process process)
@@ -611,6 +668,38 @@ namespace Aerocode
                 var text = Encoding.UTF8.GetString(bytes);
                 return Ok(Clip(text, 30000));
             }
+        }
+
+        private async Task<ToolResult> DownloadFileAsync(JObject args, string projectDir, CancellationToken cancellationToken)
+        {
+            var url = (string)args["url"] ?? "";
+            Uri uri;
+            if (!Uri.TryCreate(url, UriKind.Absolute, out uri) || (uri.Scheme != "http" && uri.Scheme != "https"))
+                return Error("Нужен абсолютный http(s) URL.");
+            string requestedPath = (string)args["path"] ?? "";
+            if (string.IsNullOrWhiteSpace(requestedPath))
+            {
+                string name = Path.GetFileName(Uri.UnescapeDataString(uri.AbsolutePath));
+                if (string.IsNullOrWhiteSpace(name)) name = "download.bin";
+                requestedPath = name;
+            }
+            string target = ResolvePath(projectDir, requestedPath, false);
+            if (Directory.Exists(target)) return Error("Путь является папкой: " + requestedPath);
+            string dir = Path.GetDirectoryName(target);
+            if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
+
+            using (var response = await Http.GetAsync(uri, HttpCompletionOption.ResponseHeadersRead, cancellationToken))
+            {
+                if (!response.IsSuccessStatusCode)
+                    return Error("HTTP " + (int)response.StatusCode + " " + response.ReasonPhrase);
+                using (var stream = await response.Content.ReadAsStreamAsync())
+                using (var file = new FileStream(target, FileMode.Create, FileAccess.Write, FileShare.None, 81920, true))
+                {
+                    await stream.CopyToAsync(file, 81920, cancellationToken);
+                }
+            }
+            long size = new FileInfo(target).Length;
+            return Ok("Файл скачан: " + target + " (" + size + " байт).");
         }
 
         private static string Clip(string text, int max)

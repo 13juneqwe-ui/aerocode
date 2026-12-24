@@ -987,7 +987,15 @@ namespace Aerocode
                 foreach (var m in messages)
                 {
                     if (m == null) continue;
-                    if (m.Role == "user")
+                    if (m.IsCompactionSummary)
+                    {
+                        _entries.Add(new ChatEntry
+                        {
+                            Role = "assistant",
+                            Content = m.Content ?? ""
+                        });
+                    }
+                    else if (m.Role == "user")
                     {
                         _entries.Add(new ChatEntry
                         {

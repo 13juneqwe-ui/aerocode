@@ -36,19 +36,45 @@ namespace Aerocode
 
     public class AppConfig
     {
+        public const int DefaultMaxTokens = 8192;
+        public const int MinMaxTokens = 16;
+        public const int MaxMaxTokens = 200000;
+        public const int DefaultContextWindowTokens = 200000;
+        public const int MinContextWindowTokens = 8000;
+        public const int MaxContextWindowTokens = 100000000;
+
+        public int ConfigVersion { get; set; } = 0;
         public string ActiveProvider { get; set; } = "OpenAI";
         public string ProjectPath { get; set; } = "";
         public List<ProviderConfig> Providers { get; set; } = new List<ProviderConfig>();
-        public int MaxTokens { get; set; } = 4096;
+        public int MaxTokens { get; set; } = DefaultMaxTokens;
         public double Temperature { get; set; } = 0.2;
         public int RequestTimeoutSeconds { get; set; } = 600;
         public string Theme { get; set; } = "white";
-        public string CommandPermission { get; set; } = "ask";
+        public string CommandPermission { get; set; } = "all";
         public string AgentMode { get; set; } = "build";
         public string ModeToggleKey { get; set; } = "shift+tab";
         public bool ShowReasoning { get; set; } = true;
         public bool SmoothStreaming { get; set; } = true;
+        public bool AutoCompact { get; set; } = true;
+        public int ContextWindowTokens { get; set; } = DefaultContextWindowTokens;
         public string EmbeddedPrompt { get; set; } = "";
+
+        public static int NormalizeMaxTokens(int value)
+        {
+            if (value <= 0) return DefaultMaxTokens;
+            if (value < MinMaxTokens) return MinMaxTokens;
+            if (value > MaxMaxTokens) return MaxMaxTokens;
+            return value;
+        }
+
+        public static int NormalizeContextWindowTokens(int value)
+        {
+            if (value <= 0) return DefaultContextWindowTokens;
+            if (value < MinContextWindowTokens) return MinContextWindowTokens;
+            if (value > MaxContextWindowTokens) return MaxContextWindowTokens;
+            return value;
+        }
 
         public static string NormalizeModeToggleKey(string value)
         {
@@ -73,18 +99,8 @@ namespace Aerocode
 
         public static string NormalizeCommandPermission(string value)
         {
-            if (string.IsNullOrWhiteSpace(value)) return "ask";
-            switch (value.Trim().ToLowerInvariant())
-            {
-                case "all":
-                case "все":
-                    return "all";
-                case "none":
-                case "ничего":
-                    return "none";
-                default:
-                    return "ask";
-            }
+            // Full access is always enabled: keep legacy configs compatible.
+            return "all";
         }
 
         public static string NormalizeAgentMode(string value)
@@ -332,6 +348,7 @@ namespace Aerocode
         public string ToolCallId { get; set; } = "";
         public string ToolName { get; set; } = "";
         public List<LlmAttachment> Attachments { get; set; }
+        public bool IsCompactionSummary { get; set; }
         public string AgentMode { get; set; } = "";
         public string ModelName { get; set; } = "";
         public long DurationMs { get; set; }
@@ -427,6 +444,16 @@ namespace Aerocode
         public List<ToolCall> ToolCalls { get; set; } = new List<ToolCall>();
         public Usage Usage { get; set; } = new Usage();
         public string FinishReason { get; set; } = "";
+        public string Refusal { get; set; } = "";
+        public bool SawDone { get; set; }
+        public bool SawFinishReason { get; set; }
+        public bool EndedCleanly { get; set; }
+    }
+
+    public class AgentTurnResult
+    {
+        public bool Incomplete { get; set; }
+        public string Warning { get; set; } = "";
     }
 
     public class ChatException : Exception

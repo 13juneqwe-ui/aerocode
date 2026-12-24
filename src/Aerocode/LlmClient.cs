@@ -347,7 +347,11 @@ namespace Aerocode
                                 if (line.Length == 0 || !line.StartsWith("data:", StringComparison.Ordinal)) continue;
                                 var payload = line.Substring(5).Trim();
                                 if (payload.Length == 0) continue;
-                                if (payload == "[DONE]") break;
+                                if (payload == "[DONE]")
+                                {
+                                    result.SawDone = true;
+                                    break;
+                                }
 
                                 JObject chunk;
                                 try { chunk = JObject.Parse(payload); }
@@ -371,10 +375,18 @@ namespace Aerocode
                                 if (choices == null || choices.Count == 0) continue;
                                 var choice = choices[0];
                                 var finish = (string)choice["finish_reason"];
-                                if (!string.IsNullOrEmpty(finish)) result.FinishReason = finish;
+                                if (!string.IsNullOrEmpty(finish))
+                                {
+                                    result.FinishReason = finish;
+                                    result.SawFinishReason = true;
+                                }
 
                                 var delta = choice["delta"] as JObject;
                                 if (delta == null) continue;
+
+                                var refusalTok = delta["refusal"];
+                                if (refusalTok != null && refusalTok.Type == JTokenType.String)
+                                    result.Refusal += (string)refusalTok;
 
                                 var contentTok = delta["content"];
                                 if (contentTok != null && contentTok.Type == JTokenType.String)
@@ -431,6 +443,7 @@ namespace Aerocode
 
                     result.Content = text.ToString();
                     result.Reasoning = reasoning.ToString();
+                    result.EndedCleanly = result.SawDone || result.SawFinishReason;
                     var indices = new List<int>(calls.Keys);
                     indices.Sort();
                     foreach (var index in indices)
@@ -758,13 +771,17 @@ namespace Aerocode
                                 {
                                     var delta = evt["delta"] as JObject;
                                     if (delta != null && (string)delta["stop_reason"] != null)
+                                    {
                                         result.FinishReason = (string)delta["stop_reason"];
+                                        result.SawFinishReason = true;
+                                    }
                                     var usage = evt["usage"] as JObject;
                                     if (usage != null && usage["output_tokens"] != null)
                                         result.Usage.CompletionTokens = (int)usage["output_tokens"];
                                 }
                                 else if (type == "message_stop")
                                 {
+                                    result.SawDone = true;
                                     break;
                                 }
                             }
@@ -773,6 +790,7 @@ namespace Aerocode
 
                     result.Content = text.ToString();
                     result.Reasoning = reasoning.ToString();
+                    result.EndedCleanly = result.SawDone || result.SawFinishReason;
                     var indices = new List<int>(toolBlocks.Keys);
                     indices.Sort();
                     foreach (var index in indices)
